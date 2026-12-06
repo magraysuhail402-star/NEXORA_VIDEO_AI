@@ -1,0 +1,247 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             data.dailyQuotaUsed is int && data.dailyQuotaUsed >= 0 && data.dailyQuotaUsed <= 1000 &&
+             data.dailyQuotaLimit is int && data.dailyQuotaLimit >= 1 && data.dailyQuotaLimit <= 1000 &&
+             data.preferredTheme in ['DARK', 'LIGHT', 'SYSTEM'] &&
+             data.defaultLanguage is string && data.defaultLanguage.size() >= 1 && data.defaultLanguage.size() <= 40 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidVideoProject(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.prompt is string && data.prompt.size() >= 1 && data.prompt.size() <= 2000 &&
+             data.videoMode in ['SHORTS', 'LONG_FORM', 'STANDARD'] &&
+             data.style is string && data.style.size() >= 1 && data.style.size() <= 40 &&
+             data.aspectRatio in ['RATIO_9_16', 'RATIO_16_9', 'RATIO_1_1'] &&
+             data.formatPreset in ['YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'YOUTUBE_LANDSCAPE', 'SQUARE_POST'] &&
+             data.quality in ['HD_720P', 'FHD_1080P', 'UHD_4K'] &&
+             data.language is string && data.language.size() >= 1 && data.language.size() <= 40 &&
+             data.durationSeconds is int && data.durationSeconds >= 15 && data.durationSeconds <= 14400 &&
+             data.sceneCount is int && data.sceneCount >= 1 && data.sceneCount <= 60 &&
+             data.storyIntro is string && data.storyIntro.size() <= 2000 &&
+             data.storyMain is string && data.storyMain.size() <= 4000 &&
+             data.storyEnding is string && data.storyEnding.size() <= 2000 &&
+             data.voiceGender in ['FEMALE', 'MALE', 'NEUTRAL'] &&
+             (data.voiceSpeed is float || data.voiceSpeed is int) && data.voiceSpeed >= 0.5 && data.voiceSpeed <= 2.0 &&
+             data.subtitlesEnabled is bool &&
+             data.subtitleFontStyle in ['BOLD_SANS', 'CINEMA_SERIF', 'MONO_TECH', 'CLEAN_MODERN'] &&
+             data.subtitleColorHex is string && data.subtitleColorHex.size() >= 4 && data.subtitleColorHex.size() <= 12 &&
+             data.musicTrackId is string && data.musicTrackId.size() <= 64 &&
+             (data.musicVolume is float || data.musicVolume is int) && data.musicVolume >= 0.0 && data.musicVolume <= 1.0 &&
+             (data.voiceVolume is float || data.voiceVolume is int) && data.voiceVolume >= 0.0 && data.voiceVolume <= 1.0 &&
+             data.status in ['DRAFT', 'STORYBOARDING', 'GENERATING', 'RENDERING', 'COMPLETED', 'FAILED', 'CANCELLED'] &&
+             data.progressPercent is int && data.progressPercent >= 0 && data.progressPercent <= 100 &&
+             (!('exportedFileName' in data) || (data.exportedFileName is string && data.exportedFileName.size() <= 200)) &&
+             data.providerUsed is string && data.providerUsed.size() >= 1 && data.providerUsed.size() <= 80 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidVideoScene(data, userId, projectId) {
+      return data.userId is string && data.userId == userId &&
+             data.projectId is string && data.projectId == projectId &&
+             data.orderIndex is int && data.orderIndex >= 0 && data.orderIndex <= 100 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.description is string && data.description.size() <= 1500 &&
+             data.narrationScript is string && data.narrationScript.size() <= 2000 &&
+             data.visualPrompt is string && data.visualPrompt.size() <= 1500 &&
+             (!('overlayText' in data) || (data.overlayText is string && data.overlayText.size() <= 200)) &&
+             data.durationSeconds is int && data.durationSeconds >= 2 && data.durationSeconds <= 600 &&
+             data.transitionType in ['CROSSFADE', 'CUT', 'SLIDE_LEFT', 'ZOOM_IN', 'DISSOLVE'] &&
+             data.status in ['PENDING', 'GENERATING', 'READY', 'FAILED'] &&
+             (!('errorMessage' in data) || (data.errorMessage is string && data.errorMessage.size() <= 500)) &&
+             (!('localImagePath' in data) || (data.localImagePath is string && data.localImagePath.size() <= 500)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRenderHistoryJob(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             isValidId(data.projectId) &&
+             data.projectTitle is string && data.projectTitle.size() >= 1 && data.projectTitle.size() <= 120 &&
+             data.formatPreset in ['YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'YOUTUBE_LANDSCAPE', 'SQUARE_POST'] &&
+             data.durationSeconds is int && data.durationSeconds >= 1 && data.durationSeconds <= 14400 &&
+             data.status in ['QUEUED', 'PROCESSING', 'COMPLETED', 'FAILED', 'CANCELLED'] &&
+             data.progressPercent is int && data.progressPercent >= 0 && data.progressPercent <= 100 &&
+             (!('outputFileName' in data) || (data.outputFileName is string && data.outputFileName.size() <= 200)) &&
+             (!('errorMessage' in data) || (data.errorMessage is string && data.errorMessage.size() <= 500)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'dailyQuotaUsed', 'dailyQuotaLimit',
+                         'preferredTheme', 'defaultLanguage', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'photoUrl',
+                         'dailyQuotaUsed', 'dailyQuotaLimit', 'preferredTheme',
+                         'defaultLanguage', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().dailyQuotaLimit == 25 &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().dailyQuotaLimit == existing().dailyQuotaLimit &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'email', 'photoUrl', 'dailyQuotaUsed',
+                         'preferredTheme', 'defaultLanguage', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /projects/{projectId} {
+        allow get: if isOwner(userId) && isValidId(projectId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(projectId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'prompt', 'videoMode', 'style', 'aspectRatio',
+                           'formatPreset', 'quality', 'language', 'durationSeconds', 'sceneCount',
+                           'storyIntro', 'storyMain', 'storyEnding', 'voiceGender', 'voiceSpeed',
+                           'subtitlesEnabled', 'subtitleFontStyle', 'subtitleColorHex',
+                           'musicTrackId', 'musicVolume', 'voiceVolume', 'status',
+                           'progressPercent', 'providerUsed', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'prompt', 'videoMode', 'style', 'aspectRatio',
+                           'formatPreset', 'quality', 'language', 'durationSeconds', 'sceneCount',
+                           'storyIntro', 'storyMain', 'storyEnding', 'voiceGender', 'voiceSpeed',
+                           'subtitlesEnabled', 'subtitleFontStyle', 'subtitleColorHex',
+                           'musicTrackId', 'musicVolume', 'voiceVolume', 'status',
+                           'progressPercent', 'exportedFileName', 'providerUsed', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidVideoProject(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(projectId) &&
+                         isValidVideoProject(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'prompt', 'videoMode', 'style', 'aspectRatio',
+                           'formatPreset', 'quality', 'language', 'durationSeconds', 'sceneCount',
+                           'storyIntro', 'storyMain', 'storyEnding', 'voiceGender', 'voiceSpeed',
+                           'subtitlesEnabled', 'subtitleFontStyle', 'subtitleColorHex',
+                           'musicTrackId', 'musicVolume', 'voiceVolume', 'status',
+                           'progressPercent', 'exportedFileName', 'providerUsed', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(projectId);
+
+        match /scenes/{sceneId} {
+          allow get: if isOwner(userId) && isValidId(projectId) && isValidId(sceneId);
+          allow list: if isOwner(userId) && isValidId(projectId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(projectId) &&
+                           isValidId(sceneId) &&
+                           incoming().keys().hasAll([
+                             'userId', 'projectId', 'orderIndex', 'title', 'description',
+                             'narrationScript', 'visualPrompt', 'durationSeconds',
+                             'transitionType', 'status', 'createdAt', 'updatedAt'
+                           ]) &&
+                           incoming().keys().hasOnly([
+                             'userId', 'projectId', 'orderIndex', 'title', 'description',
+                             'narrationScript', 'visualPrompt', 'overlayText', 'durationSeconds',
+                             'transitionType', 'status', 'errorMessage', 'localImagePath',
+                             'createdAt', 'updatedAt'
+                           ]) &&
+                           isValidVideoScene(incoming(), userId, projectId) &&
+                           exists(/databases/$(database)/documents/users/$(userId)/projects/$(projectId));
+
+          allow update: if isOwner(userId) &&
+                           isValidId(projectId) &&
+                           isValidId(sceneId) &&
+                           isValidVideoScene(incoming(), userId, projectId) &&
+                           incoming().userId == existing().userId &&
+                           incoming().projectId == existing().projectId &&
+                           incoming().createdAt == existing().createdAt &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'orderIndex', 'title', 'description', 'narrationScript',
+                             'visualPrompt', 'overlayText', 'durationSeconds', 'transitionType',
+                             'status', 'errorMessage', 'localImagePath', 'updatedAt'
+                           ]);
+
+          allow delete: if isOwner(userId) && isValidId(projectId) && isValidId(sceneId);
+        }
+      }
+
+      match /renderJobs/{jobId} {
+        allow get: if isOwner(userId) && isValidId(jobId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(jobId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'projectId', 'projectTitle', 'formatPreset',
+                           'durationSeconds', 'status', 'progressPercent', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'projectId', 'projectTitle', 'formatPreset',
+                           'durationSeconds', 'status', 'progressPercent',
+                           'outputFileName', 'errorMessage', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidRenderHistoryJob(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(jobId) &&
+                         existing().status != 'COMPLETED' &&
+                         isValidRenderHistoryJob(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().projectId == existing().projectId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'projectTitle', 'status', 'progressPercent',
+                           'outputFileName', 'errorMessage', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(jobId);
+      }
+    }
+  }
+}

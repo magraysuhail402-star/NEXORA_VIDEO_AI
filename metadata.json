@@ -1,0 +1,6 @@
+{
+  "name": "Nexora Video AI",
+  "description": "All-in-one AI video creation studio for Android with AI storyboarding, multi-voice narration, subtitles, music, scene editor, and MP4 export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
